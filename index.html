@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Budget Shopping Assistant</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #1e3c72;
+            color: white;
+            padding: 20px;
+        }
+
+        h1 { text-align: center; }
+
+        .container {
+            background: white;
+            color: black;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        table {
+            border-collapse: collapse;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        th, td {
+            border: 1px solid black;
+            padding: 6px;
+            text-align: center;
+        }
+
+        th {
+            background: #2a5298;
+            color: white;
+        }
+
+        .box {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .greedy { background: #ffdddd; }
+        .dp { background: #ddffdd; }
+    </style>
+</head>
+
+<body>
+
+<h1>🛒 Smart Budget Shopping Assistant</h1>
+
+<p><b>Time Complexity:</b><br>
+Greedy → O(n log n) <br>
+DP → O(n × W)
+</p>
+
+<div class="container">
+
+    <h3>Enter Budget</h3>
+    <input type="number" id="budget"><br><br>
+
+    <h3>Add Item</h3>
+    <input type="text" id="name" placeholder="Item Name">
+    <input type="number" id="price" placeholder="Price">
+    <input type="number" id="value" placeholder="Value">
+    <button onclick="addItem()">Add Item</button>
+
+    <h3>📋 Items Table</h3>
+    <table id="itemsTable">
+        <tr>
+            <th>Item</th>
+            <th>Price</th>
+            <th>Value</th>
+            <th>V/P Ratio</th>
+        </tr>
+    </table>
+
+    <button onclick="run()">🚀 Run Algorithm</button>
+
+    <div class="box greedy" id="greedyResult"></div>
+    <div class="box dp" id="dpResult"></div>
+
+    <h3>📊 DP Table</h3>
+    <div id="dpTable"></div>
+
+</div>
+
+<script>
+let items = [];
+
+// ADD ITEM
+function addItem() {
+    let name = document.getElementById("name").value;
+    let price = parseInt(document.getElementById("price").value);
+    let value = parseInt(document.getElementById("value").value);
+
+    if (!name || !price || !value) {
+        alert("Enter all fields");
+        return;
+    }
+
+    let ratio = (value / price).toFixed(2);
+
+    let item = { name, price, value, ratio };
+    items.push(item);
+
+    let table = document.getElementById("itemsTable");
+    let row = table.insertRow();
+
+    row.insertCell(0).innerText = name;
+    row.insertCell(1).innerText = price;
+    row.insertCell(2).innerText = value;
+    row.insertCell(3).innerText = ratio;
+}
+
+// GREEDY
+function greedyAlgo(items, capacity) {
+    let sorted = [...items].sort((a, b) => b.ratio - a.ratio);
+
+    let totalValue = 0;
+    let selected = [];
+    let steps = "";
+    let tempCap = capacity;
+
+    steps += "Sorted by Value/Price ratio<br>";
+
+    for (let item of sorted) {
+        if (tempCap >= item.price) {
+            totalValue += item.value;
+            tempCap -= item.price;
+            selected.push(item.name);
+            steps += `Take ${item.name} → Total = ${totalValue}<br>`;
+        } else {
+            steps += `Skip ${item.name}<br>`;
+        }
+    }
+
+    return { totalValue, selected, steps };
+}
+
+// DP
+function dpAlgo(items, capacity) {
+    let n = items.length;
+    let dp = Array(n + 1).fill().map(() => Array(capacity + 1).fill(0));
+
+    for (let i = 1; i <= n; i++) {
+        for (let w = 1; w <= capacity; w++) {
+            if (items[i - 1].price <= w) {
+                dp[i][w] = Math.max(
+                    items[i - 1].value + dp[i - 1][w - items[i - 1].price],
+                    dp[i - 1][w]
+                );
+            } else {
+                dp[i][w] = dp[i - 1][w];
+            }
+        }
+    }
+
+    let w = capacity;
+    let selected = [];
+    let steps = "";
+
+    for (let i = n; i > 0 && w > 0; i--) {
+        if (dp[i][w] !== dp[i - 1][w]) {
+            selected.push(items[i - 1].name);
+            steps += `Include ${items[i - 1].name} → Remaining = ${w - items[i - 1].price}<br>`;
+            w -= items[i - 1].price;
+        }
+    }
+
+    return { totalValue: dp[n][capacity], selected, dp, steps };
+}
+
+// SHOW DP TABLE
+function showDPTable(dp, capacity) {
+    let html = "<table>";
+
+    html += "<tr><th>i/w</th>";
+    for (let w = 0; w <= capacity; w++) {
+        html += `<th>${w}</th>`;
+    }
+    html += "</tr>";
+
+    for (let i = 0; i < dp.length; i++) {
+        html += `<tr><th>${i}</th>`;
+        for (let w = 0; w <= capacity; w++) {
+            html += `<td>${dp[i][w]}</td>`;
+        }
+        html += "</tr>";
+    }
+
+    html += "</table>";
+    return html;
+}
+
+// RUN
+function run() {
+    let budget = parseInt(document.getElementById("budget").value);
+
+    let greedy = greedyAlgo(items, budget);
+    let dp = dpAlgo(items, budget);
+
+    // GREEDY RESULT
+    document.getElementById("greedyResult").innerHTML =
+        `<h3>❌ Greedy Result</h3>
+        <b>Formula:</b> Value / Price<br>
+        <b>Value:</b> ${greedy.totalValue}<br>
+        <b>Path:</b> ${greedy.selected.join(" → ")}<br><br>
+        <b>Steps:</b><br>${greedy.steps}`;
+
+    // DP RESULT
+    document.getElementById("dpResult").innerHTML =
+        `<h3>✅ Optimal DP Result</h3>
+        <b>Formula:</b><br>
+        dp[i][w] = max(dp[i-1][w], value + dp[i-1][w-weight])<br><br>
+        <b>Value:</b> ${dp.totalValue}<br>
+        <b>Path:</b> ${dp.selected.reverse().join(" → ")}<br><br>
+        <b>Backtracking Steps:</b><br>${dp.steps}`;
+
+    // DP TABLE
+    document.getElementById("dpTable").innerHTML =
+        showDPTable(dp.dp, budget);
+}
+</script>
+
+</body>
+</html>
